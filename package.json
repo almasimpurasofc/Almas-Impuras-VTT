@@ -1,0 +1,23 @@
+{
+  "name": "almas-impuras-vtt",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "tsc --noEmit && vite build",
+    "start": "node server.mjs",
+    "test": "node --test --test-isolation=none teste/*.test.mjs",
+    "format": "prettier --write src/ server.mjs teste/*.mjs index.html tsconfig.json",
+    "offline": "npm run build && node standalone.mjs"
+  },
+  "dependencies": {
+    "lucide": "^0.468.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141316" />
+    <title>Almas Impuras · Mesa Virtual</title>
+    <link rel="icon" href="/brasao.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="marca">
+        <img src="/brasao.svg" alt="" />
+        <div>Almas Impuras<small>Mesa Virtual</small></div>
+      </div>
+      <button id="scene" data-action="map" aria-label="Cenário atual">
+        <i data-i="Map"></i><span id="titulo"></span><i data-i="ChevronDown"></i>
+      </button>
+      <div class="grupo">
+        <button data-action="room" id="invite" title="Sala e convites">
+          <i data-i="UserPlus"></i><span>Convidar</span>
+        </button>
+        <button data-action="settings" title="Configurações" aria-label="Configurações">
+          <i data-i="Settings"></i>
+        </button>
+        <button data-action="help" id="role" title="Mestre · Ajuda e atalhos"><i data-i="Crown"></i></button>
+      </div>
+    </header>
+    <main>
+      <canvas id="board" aria-label="Mapa da mesa. Arraste os personagens para mover."></canvas>
+      <nav class="box tools" aria-label="Ferramentas"></nav>
+      <section class="box" id="tracker" aria-label="Iniciativa">
+        <button id="heading" data-action="fold" aria-expanded="true">
+          <i data-i="Swords"></i>Iniciativa<i data-i="ChevronUp"></i>
+        </button>
+        <div id="list"></div>
+        <div class="turn">
+          <button title="Turno anterior" data-action="back"><i data-i="ChevronLeft"></i></button
+          ><strong></strong
+          ><button title="Próximo turno" data-action="next"><i data-i="ChevronRight"></i></button>
+        </div>
+      </section>
+      <div id="mode" class="box">
+        <button data-action="flat"><i data-i="Square"></i>2D</button>
+        <button data-action="tilt"><i data-i="Box"></i>2.5D</button>
+      </div>
+      <div class="box" id="zoom">
+        <button data-action="down" title="Diminuir"><i data-i="Minus"></i></button>
+        <button data-action="reset" title="Centralizar câmera">100%</button>
+        <button data-action="up" title="Ampliar"><i data-i="Plus"></i></button>
+        <button data-action="fit" title="Enquadrar mapa"><i data-i="Scan"></i></button>
+      </div>
+      <div id="bottom">
+        <button class="box" data-action="dice" title="Rolar dados"><i data-i="Dices"></i></button>
+        <button id="add" data-action="add"><i data-i="Plus"></i><span>Adicionar token</span></button>
+      </div>
+      <div id="hint" class="box" hidden></div>
+      <div id="toast" role="status" hidden></div>
+    </main>
+    <dialog><form id="modal"></form></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
