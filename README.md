@@ -1,0 +1,13 @@
+# Almas Impuras · VTT (em teste)
+
+Mesa de mapa virtual de Almas Impuras RPG: mapa, tokens, névoa, paredes, luz e visão, magias animadas, auras, iniciativa e a ficha do aplicativo.
+
+Endereço: https://almasimpurasofc.github.io/Almas-Impuras-VTT/
+
+- Cenas e imagens ficam só no aparelho de cada pessoa. Ainda não há sala online.
+- A conta é a mesma do aplicativo (⋯ › Conta do aplicativo) e traz os personagens para a pasta Tokens do APP.
+- Extensão Almas Impuras incluída: 0.38.0.
+
+## Para quem mexe no código
+O site da raiz (`index.html`, `ext/`, `app/`) é gerado: não edite aqui. O código é a pasta `mapa/` do repositório `Almas-Impuras-APP`, ramo `claude/affectionate-thompson-k7owh8`, e depende de arquivos de lá. `fonte/` é só uma cópia guardada.
+Para atualizar: montar lá, rodar os testes e `python3 mapa/ferramentas/publica.py <pasta deste repositório>`.
