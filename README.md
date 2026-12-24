@@ -4,9 +4,10 @@ Mesa de mapa virtual de Almas Impuras RPG: mapa, tokens, névoa, paredes, luz e 
 
 Endereço: https://almasimpurasofc.github.io/Almas-Impuras-VTT/
 
+- O início mostra as salas em que a pessoa é mestre e as mesas em que joga.
 - Cenas e imagens ficam só no aparelho de cada pessoa. Ainda não há sala online.
 - A conta é a mesma do aplicativo (⋯ › Conta do aplicativo) e traz os personagens para a pasta Tokens do APP.
-- Extensão Almas Impuras incluída: 0.38.0.
+- Extensão Almas Impuras incluída: 0.39.0.
 
 ## Para quem mexe no código
 O site da raiz (`index.html`, `ext/`, `app/`) é gerado: não edite aqui. O código é a pasta `mapa/` do repositório `Almas-Impuras-APP`, ramo `claude/affectionate-thompson-k7owh8`, e depende de arquivos de lá. `fonte/` é só uma cópia guardada.
