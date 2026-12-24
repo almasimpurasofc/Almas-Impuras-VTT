@@ -89,7 +89,7 @@ function comeca(e, p, w) {
     acao = { t: 'vao', a: m === 'sala' ? pontaPerto(w, e) : sobreParede(w, e), m }; return;
   }
   const s = encaixeLivre(e) ? w : encaixaPonto(w[0], w[1]);
-  if (f === 'ponteiro') { Ferr.laser.push([w[0], w[1], performance.now(), true]); acao = { t: 'laser' }; suja(1); return; }
+  if (f === 'ponteiro') { Ferr.laser.push([w[0], w[1], performance.now(), true]); OLHAR.laser.push([w[0], w[1], 0, true]); acao = { t: 'laser' }; suja(1); return; }
   if (f === 'texto') { acao = { t: 'texto', p, w }; return; }
   if (m === 'apagar') { acao = { t: 'apaga', ids: new Set() }; apaga(w, folga); return; }
   if (m === 'pol') { const l = Ferr.pol || (Ferr.pol = []); if (l.length > 2 && Math.hypot(l[0][0] - s[0], l[0][1] - s[1]) < 18 / cam().z) return fimPoligono(true); l.push(s); poligono(s); acao = { t: 'pol' }; avisoPol(); return; }
@@ -98,8 +98,23 @@ function comeca(e, p, w) {
 }
 function poligono(ponta) { const l = Ferr.pol; if (!l) return; const p = l.concat([ponta]); Ferr.previa = Ferr.nome === 'nevoa' ? (l.length > 2 ? base(l.slice(), 'pol') : null) : { ...base(p, 'linha'), cor: Ferr.cor, esp: Math.max(2, Ferr.esp) }; if (Ferr.nome === 'nevoa') Ferr.regua = null; suja(1); }
 function apaga(w, folga) { const t = Ferr.nome === 'nevoa' ? 'nev' : 'des', i = acha(w[0], w[1], folga, i => (Ferr.nome === 'parede' ? daParede(i) : i.t === t) && !i.trav && !acao.ids.has(i.id)); if (i) { acao.ids.add(i.id); tira([i.id]); } }
+/* o que o mouse diz (só no computador): seta no vazio, dedo sobre o que dá para pegar, mão aberta nos pontos de girar e de luz, mão fechada ao arrastar */
+let cursAgora = '', ratoU = null;
+const cursorDeNovo = () => { if (ratoU && !dedos.size && !Ferr.nome.startsWith('ext:')) cursorSobre({ pointerType: 'mouse' }, ratoU); };   // trocou a ferramenta ou a seleção com o mouse parado
+const PEGA = { pan: 1, arrasta: 1, gira: 1, facho: 1, ponta: 1 };
+function cursorSobre(e, w) {
+  if (e.pointerType !== 'mouse') return; ratoU = w; const f = Ferr.nome, folga = 5 / cam().z, seleciona = f === 'mover' || f === 'area' || nevoaSel() || paredeSel(); let c = '';
+  if (espaco) c = 'grab'; else if (MIRA.f) c = 'crosshair'; else if (!seleciona) c = f === 'texto' ? 'text' : 'crosshair'; else {
+    const i = E.sel.size === 1 && itens().get([...E.sel][0]), perto = (q, r) => Math.hypot(q[0] - w[0], q[1] - w[1]) < r / cam().z, al = i && alcaLuz(i);
+    if (al && perto(al.p, 15)) c = 'grab'; else if (i && !i.trav && E.papel === 'mestre' && !paredeSel()) { const a = alcas(i), k = a.cantos.findIndex(q => perto(q, 12)); if (perto(a.gira, 12)) c = 'grab'; else if (k >= 0) { const q = a.cantos[k]; c = (q[0] - i.x) * (q[1] - i.y) > 0 ? 'nwse-resize' : 'nesw-resize'; } }
+    if (!c && acha(w[0], w[1], folga, i => !i.trav && pegavel(i)) || !c && f === 'mover' && portaA(w[0], w[1], folga)) c = 'pointer'; if (!c && f === 'area') c = 'crosshair';
+  }
+  if (cursAgora !== c) { cursAgora = c; tela.style.cursor = c && curs(c); }
+}
+function cursorDeAcao() { if (acao && PEGA[acao.t] && cursAgora !== 'grabbing') tela.style.cursor = curs(cursAgora = 'grabbing'); }
 tela.addEventListener('pointermove', e => {
-  const p = pos(e); if (!dedos.has(e.pointerId)) { if (Ferr.pol && Ferr.nome === 'parede') tracoPar(pontaPerto(daTela(...p), e)); else if (Ferr.pol) poligono(encaixeLivre(e) ? daTela(...p) : encaixaPonto(...daTela(...p))); else if (Ferr.nome.startsWith('ext:')) Toque.sobre(e, daTela(...p)); else tela.style.cursor = ''; return; }
+  const p = pos(e); if (!dedos.has(e.pointerId)) { if (Ferr.pol && Ferr.nome === 'parede') tracoPar(pontaPerto(daTela(...p), e)); else if (Ferr.pol) poligono(encaixeLivre(e) ? daTela(...p) : encaixaPonto(...daTela(...p))); else if (Ferr.nome.startsWith('ext:')) Toque.sobre(e, daTela(...p)); else cursorSobre(e, daTela(...p)); return; }
+  if (e.pointerType === 'mouse') queueMicrotask(cursorDeAcao);
   dedos.set(e.pointerId, p);
   if (dedos.size >= 2 && G0) { const [a, b] = [...dedos.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = cam(); marca(m[0] - G0.m[0], m[1] - G0.m[1]); c.x -= (m[0] - G0.m[0]) / c.z; c.y -= (m[1] - G0.m[1]) / c.z; zoomEm(m[0], m[1], d / G0.d); G0 = { d, m }; return; }
   if (!acao) return; const w = daTela(...p), c = cam();
@@ -131,7 +146,7 @@ tela.addEventListener('pointermove', e => {
     case 'gira': { let r = acao.i.r + Math.atan2(w[1] - acao.i.y, w[0] - acao.i.x) - acao.a0; if (!encaixeLivre(e)) r = Math.round(r / (Math.PI / 12)) * Math.PI / 12; E.arrasto = new Map([[acao.i.id, { r }]]); E.arrastando = true; menuSel(); suja(1); break; }
     case 'escala': { const i = acao.i; let s = i.s * Math.hypot(w[0] - i.x, w[1] - i.y) / acao.d0; if (!encaixeLivre(e) && i.t === 'img' && i.camada !== 'mapa') { const n = Math.max(i.w, i.h) * s / G; s = (n < .75 ? .5 : Math.round(n)) * G / Math.max(i.w, i.h); } E.arrasto = new Map([[i.id, { s: lim(s, .05, 60) }]]); E.arrastando = true; menuSel(); suja(1); break; }
     case 'area': Ferr.area = [...acao.w, ...w]; suja(1); break;
-    case 'laser': Ferr.laser.push([w[0], w[1], performance.now()]); suja(1); break;
+    case 'laser': Ferr.laser.push([w[0], w[1], performance.now()]); OLHAR.laser.push([w[0], w[1]]); suja(1); break;
     case 'apaga': apaga(w, 14 / c.z); break;
     case 'livre': { const l = acao.pts, u = l[l.length - 1]; if (Math.hypot(u[0] - w[0], u[1] - w[1]) > 3 / c.z) { l.push(w); Ferr.previa = base(l.slice(), 'livre'); suja(1); } break; }
     case 'forma': { const b = encaixeLivre(e) ? w : encaixaPonto(...w); acao.b = b; const pts = forma(acao.m, acao.a, b); Ferr.previa = base(pts, acao.m); const n = acao.m === 'ret' ? null : Math.hypot(b[0] - acao.a[0], b[1] - acao.a[1]) / G; Ferr.dica = n == null ? `${textoDist(Math.abs(b[0] - acao.a[0]) / G)} × ${textoDist(Math.abs(b[1] - acao.a[1]) / G)}` : textoDist(n); suja(1); break; }
@@ -139,7 +154,7 @@ tela.addEventListener('pointermove', e => {
 });
 let ultToque = null;
 function solta(e) {
-  if (!dedos.has(e.pointerId)) return; dedos.delete(e.pointerId); clearTimeout(segura); if (G0) { if (dedos.size < 2) { if (!dedos.size) solto(); G0 = null; acao = dedos.size ? { t: 'nada' } : null; } suja(); menuSel(); return; }
+  if (!dedos.has(e.pointerId)) return; dedos.delete(e.pointerId); clearTimeout(segura); if (e.pointerType === 'mouse') { const w = daTela(...pos(e)); setTimeout(() => { if (!dedos.size) Ferr.nome.startsWith('ext:') ? Toque.sobre(e, w) : cursorSobre(e, w); }); } if (G0) { if (dedos.size < 2) { if (!dedos.size) solto(); G0 = null; acao = dedos.size ? { t: 'nada' } : null; } suja(); menuSel(); return; }
   const a = acao; acao = null; if (!a || dedos.size) return;
   switch (a.t) {
     case 'ext': Toque.sobe(e, a, daTela(...pos(e))); break;
@@ -167,7 +182,7 @@ function fimArrasto(a) {
     // acessório solto em cima de um personagem fica preso nele; solto fora, desprende
     if (a.t === 'arrasta' && v.camada === 'acessorio' && v.id === a.i.id) { let p = null; const o = ordenados(); for (let k = o.length - 1; k >= 0 && !p; k--) if ((o[k].camada === 'personagem' || o[k].camada === 'montaria') && dentro(o[k], n.x, n.y)) p = o[k].id; return { ...n, preso: p || undefined }; } return n; }); mudou();
 }
-function cancela() { clearTimeout(segura); if (acao && acao.t === 'ext') Toque.cancela(); acao = null; E.arrasto = null; E.arrastando = false; Ferr.previa = Ferr.pol ? Ferr.previa : null; if (!Ferr.pol) Ferr.traco = null; Ferr.area = null; if (Ferr.nome === 'mover') Ferr.regua = null; suja(); }
+function cancela() { clearTimeout(segura); if (E.arrasto && conversa()) olhouDeNovo(); if (acao && acao.t === 'ext') Toque.cancela(); acao = null; E.arrasto = null; E.arrastando = false; Ferr.previa = Ferr.pol ? Ferr.previa : null; if (!Ferr.pol) Ferr.traco = null; Ferr.area = null; if (Ferr.nome === 'mover') Ferr.regua = null; suja(); }
 tela.addEventListener('pointerup', solta); tela.addEventListener('pointercancel', e => { if (dedos.delete(e.pointerId)) { G0 = null; cancela(); menuSel(); } });
 tela.addEventListener('contextmenu', e => e.preventDefault());
 tela.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e), k = e.deltaMode === 1 ? 30 : 1; if (e.ctrlKey || Math.abs(e.deltaY) >= 40 || e.deltaMode) zoomEm(p[0], p[1], Math.exp(-lim(e.deltaY * k, -240, 240) * (e.ctrlKey ? .01 : .0016))); else { cam().x += e.deltaX / cam().z; cam().y += e.deltaY / cam().z; suja(1); } }, { passive: false });
@@ -178,7 +193,7 @@ addEventListener('keydown', e => {
   if (!E.sala) { if (e.key === 'Escape' && !$('#janela').hidden) fechaJanela(); return; }
   if (e.target.closest('input,textarea,select')) { if (e.key === 'Escape' && e.target.id === 'busca') abreBusca(); return; } if (!$('#janela').hidden) { if (e.key === 'Escape' && !$('#janela').dataset.preso) fechaJanela(); return; } const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), s = [...E.sel], M = E.papel === 'mestre'; let ok = true;
   if (Ferr.nome.startsWith('ext:')) { Hs.chama('onKeyDown', { key: e.key, code: e.code, altKey: e.altKey, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, repeat: e.repeat }); if (k === 'escape' || k === 'enter') return e.preventDefault(); }
-  if (k === ' ') espaco = true; else if (c && k === 'z') e.shiftKey ? refaz() : desfaz(); else if (c && k === 'y') refaz();
+  if (k === ' ') { espaco = true; if (!acao) tela.style.cursor = curs(cursAgora = 'grab'); } else if (c && k === 'z') e.shiftKey ? refaz() : desfaz(); else if (c && k === 'y') refaz();
   else if (c && k === 'c') E.copia = s.map(id => itens().get(id)).filter(Boolean); else if (c && k === 'v' && M) { if (E.copia.length) seleciona(duplica(E.copia)); } else if (c && k === 'd' && M) FAZ.dup();
   else if (c && k === 'k' && M) abreBusca(); else if (c && k === 'i' && M) gerente(); else if (c && k === 'a') seleciona([...itens().values()].filter(i => !i.trav && pegavel(i)).map(i => i.id));
   else if (c || e.altKey) ok = false;
@@ -189,5 +204,5 @@ addEventListener('keydown', e => {
   else { const t = { v: 'mover', s: 'area', m: 'medir', d: 'desenho', f: 'nevoa', p: 'parede', t: 'texto', q: 'ponteiro' }[k]; if (t) ferramenta(t); else ok = false; }
   if (ok) e.preventDefault();
 });
-addEventListener('keyup', e => { if (e.key === ' ') espaco = false; });
+addEventListener('keyup', e => { if (e.key === ' ') { espaco = false; if (!acao) tela.style.cursor = cursAgora = ''; } });
 function seleciona(ids, calado) { U.calado = !!calado; E.sel = new Set(ids); mudou(); }

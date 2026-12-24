@@ -27,7 +27,7 @@ function deKit(k, v) {
 let avisaIt = false, listaKit = { o: null, l: [] };
 const Hs = window.__obr = criaObr({
   dpi: G, eu: guardado('mapa:eu', null) || (() => { const n = novoId(); guardar('mapa:eu', n); return n; })(), salaId: 'mapa', sala: {}, jogadores: [], ferrAtiva: 'mapa:mover',
-  get papel() { return E.papel === 'mestre' ? 'GM' : 'PLAYER'; }, get nome() { return E.papel === 'mestre' ? 'Mestre' : 'Jogador'; }, get cena() { return E.cena.meta || {}; }, get sel() { return [...E.sel]; },
+  get papel() { return E.papel === 'mestre' ? 'GM' : 'PLAYER'; }, get nome() { return RD.papel ? RD.nome : E.papel === 'mestre' ? 'Mestre' : 'Jogador'; }, get cena() { return E.cena.meta || {}; }, get sel() { return [...E.sel]; },
   get itens() { const o = ordenados(); if (listaKit.o !== o) listaKit = { o, l: o.filter(i => !daParede(i) && i.camada !== 'teto').map(kitDe) }; return listaKit.l; },
   get escala() { const g = E.cena.grade; return { raw: g.escala + g.un, parsed: { multiplier: g.escala, unit: g.un, digits: (String(g.escala).split('.')[1] || '').length } }; },
   grava(pares) {
@@ -40,10 +40,9 @@ const Hs = window.__obr = criaObr({
     if (depois.length) registra(antes, depois);
   },
   poeSel(ids) { E.sel = new Set(ids.filter(i => itens().has(i))); mudou(); },
-  poeSala(u, sai) { const s = { ...Hs.sala, ...u }; for (const k of sai) delete s[k]; Hs.sala = s; if (E.sala) guardar(E.sala.rid ? 'mapa:sala' : 'mapa:sala:' + E.sala.id, s); Hs.emite('sala', s); },
-  poeCena(u, sai) { const m = { ...Hs.cena, ...u }; for (const k of sai) delete m[k]; const antes = naIni(E.cena.meta); E.cena.meta = m; grava(); contaIni(antes, naIni(m)); Hs.emite('cena', m); },
-  // por enquanto há uma pessoa só na mesa: o que iria só para os outros não tem para onde ir (sala online é a etapa 5)
-  envia(c, data, destino) { if (destino !== 'REMOTE') queueMicrotask(() => Hs.emite('msg:' + c, { data, connectionId: 'eu' })); },
+  poeSala(u, sai) { const s = { ...Hs.sala, ...u }; for (const k of sai) delete s[k]; Hs.sala = s; if (visita()) fala(mestreQ(), { k: 'meta', em: 'sala', u, x: sai }); else { todos({ k: 'sala', u, x: sai }); if (E.sala) guardar(E.sala.rid ? 'mapa:sala' : 'mapa:sala:' + E.sala.id, s); } Hs.emite('sala', s); },
+  poeCena(u, sai) { const m = { ...Hs.cena, ...u }; for (const k of sai) delete m[k]; const antes = naIni(E.cena.meta); E.cena.meta = m; if (visita()) fala(mestreQ(), { k: 'meta', em: 'cena', c: E.cena.id, u, x: sai }); grava(); contaIni(antes, naIni(m)); Hs.emite('cena', m); },
+  envia(c, data, destino) { const eu = Hs.conexao || 'eu'; if (destino !== 'REMOTE') queueMicrotask(() => Hs.emite('msg:' + c, { data, connectionId: eu })); if (destino === 'LOCAL' || !RD.papel) return; const o = { k: 'msg', c, d: data, de: eu }; visita() ? fala(mestreQ(), o) : todos(o); },
   limites(k, ids) { const l = Hs.filtra(Hs.lista(k), ids).map(i => ({ t: 'kit', k: i, x: i.position.x, y: i.position.y, r: i.rotation * LG, s: i.scale.x })); const [a, b, c, d] = l.length ? caixaMundo(l) : [0, 0, 0, 0]; return { min: { x: a, y: b }, max: { x: c, y: d }, width: c - a, height: d - b, center: { x: (a + c) / 2, y: (b + d) / 2 } }; },
   ui: {
     altura: () => innerHeight, largura: () => innerWidth, zoom: () => cam().z, posicao: () => ({ x: V.w / 2 - cam().x * cam().z, y: V.h / 2 - cam().y * cam().z }), enquadra: () => enquadra(caixaMundo([...itens().values()].filter(i => i.t !== 'nev'))),
@@ -65,7 +64,7 @@ function imagensDaCena() { for (const i of itens().values()) if (i.pxi && !E.ima
 
 /* ---------- janelas da extensão ---------- */
 /* o toque no painel leva o teclado para ele: desfazer e refazer continuam valendo para o mapa, menos dentro de um campo */
-const prontaJan = q => q.addEventListener('load', () => { q.classList.add('ok'); soDesenho(q); try { q.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { fechaPopups(); return fechaJan('acao'); } if (!(e.ctrlKey || e.metaKey) || !/^[zy]$/i.test(e.key) || e.target.closest?.('input,textarea,select,[contenteditable]')) return; e.preventDefault(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, ctrlKey: true, shiftKey: e.shiftKey, bubbles: true })); }); } catch (e) { /* página de outra origem */ } });
+const prontaJan = q => q.addEventListener('load', () => { q.classList.add('ok'); MOU.janela(q); soDesenho(q); try { q.contentWindow.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) { fechaPopups(); return fechaJan('acao'); } if (!(e.ctrlKey || e.metaKey) || !/^[zy]$/i.test(e.key) || e.target.closest?.('input,textarea,select,[contenteditable]')) return; e.preventDefault(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, ctrlKey: true, shiftKey: e.shiftKey, bubbles: true })); }); } catch (e) { /* página de outra origem */ } });
 /* abas da extensão só com o desenho, como as barras do mapa */
 function soDesenho(q) { try { const d = q.contentDocument, L = d.querySelectorAll('.abas.nave button'); if (!L.length) return; const s = d.createElement('style'); s.textContent = '.abas.nave button{font-size:0!important;gap:0!important;flex-grow:1!important}.abas.nave svg{width:27px!important;height:27px!important;fill:none!important;stroke:#e9c98d!important;stroke-width:1.4!important;stroke-linecap:round;stroke-linejoin:round}.abas.nave .d{opacity:.5}.abas.nave .r{fill:#b81f38!important;stroke:none!important}.abas.nave .on svg{stroke:#fff3dc!important}.abas.nave .on .r{fill:#ffd37a!important}'; d.head.append(s); for (const b of L) { b.title = b.textContent.trim(); const v = b.querySelector('svg'), k = XA[b.dataset.aba]; if (v && k) v.outerHTML = ic(k); b.setAttribute('aria-label', b.title); } } catch (e) { /* página de outra origem */ } }
 const JAN = new Map(); let acT = 0; let ACOES = [];
@@ -94,7 +93,7 @@ function moveu(j, p) { j.pos = p; if (!j.o.ac) return; j.fixa = true; document.b
 function alcaJan(j) {
   try {
     const d = j.q.contentDocument, sel = j.o.ac ? '.ini-topo' : j.tipo === 'modal' ? 'header.tk' : /conjurar\.html/.test(j.o.url) ? 'main' : ''; if (!sel || j.o.fullScreen || titJan(j.o)) return;
-    const s = d.createElement('style'); s.textContent = `${sel}{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}`; d.head.append(s);
+    const s = d.createElement('style'); s.textContent = `${sel}{touch-action:none;cursor:var(--m-aberta,grab);-webkit-user-select:none;user-select:none}`; d.head.append(s);
     const el = j.tipo === 'modal' ? j.q : j.f, em = v => { const r = j.q.getBoundingClientRect(), k = r.width / j.q.offsetWidth; return [r.left + v.clientX * k, r.top + v.clientY * k]; };
     d.addEventListener('pointerdown', e => { if (!e.target.closest(sel) || e.target.closest('button,input,select,label,form,a,summary')) return; if (el === j.q) { const r = el.getBoundingClientRect(); el.style.position = 'fixed'; el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; } leva(el, e, d.documentElement, em, p => moveu(j, p)); });
   } catch (e) { /* página de outra origem */ }
@@ -170,7 +169,7 @@ const Toque = {
   move(e, a, p, w) { if (!a.moveu && Math.hypot(p[0] - a.p[0], p[1] - a.p[1]) < (e.pointerType === 'touch' ? 9 : 4)) return; if (!a.moveu) { a.moveu = true; Hs.chama('onToolDragStart', { ...a.e0 }); } a.u = w; Hs.chama('onToolDragMove', evento(e, w)); suja(1); },
   sobe(e, a, w) { const v = evento(e, w); if (a.moveu) { Hs.chama('onToolDragEnd', v); Hs.chama('onToolUp', v); return; } Hs.chama('onToolUp', v); const r = Hs.chama('onToolClick', v); Promise.resolve(r).then(x => { if (x === true && v.target) Hs.poeSel([v.target.id]); }); },
   cancela() { Hs.chama('onToolDragCancel', { pointerPosition: { x: 0, y: 0 } }); },
-  sobre(e, w) { Hs.chama('onToolMove', evento(e, w)); tela.style.cursor = Hs.modos[Hs.modoAtivo]?.cursors?.[0]?.cursor || ''; },
+  sobre(e, w) { Hs.chama('onToolMove', evento(e, w)); if (e.pointerType === 'mouse') { const c = Hs.modos[Hs.modoAtivo]?.cursors?.[0]?.cursor || ''; cursAgora = c; tela.style.cursor = c && curs(c); } },
   duplo(e, w) { Hs.chama('onToolDoubleClick', evento(e, w)); }
 };
 
