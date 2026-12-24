@@ -1,1 +1,0 @@
-import{O as a}from"./obr-sdk-C93lQ-sK.js";/* empty css               */import{f as i}from"./iniciativa-CDKffC8O.js";import"./comum-BWs9Ej9R.js";import"./condicoes-5eZf6e3g.js";import"./vfx-bordas-CDVRz8dx.js";import"./areas-DBvkPLLP.js";a.onReady(()=>i(document.getElementById("ini"),{acao:new URLSearchParams(location.search).has("acao")}).inicia());

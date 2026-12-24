@@ -1186,7 +1186,7 @@ function fazToken(S) {
     (fp.querySelector('.foto-t') || fp).appendChild(b);
   }
   botao(); quadro();
-  window.Token = { abrir, desenha, anima, imagem, _prep: preparaAnim, ICONE };
+  window.Token = { async filme(N) { const { o, b } = await representante(N); if (!b.anim || b.pronta || /^((?!chrom|android|firefox).)*safari/i.test(navigator.userAgent)) return null; const q = preparaAnim(N, o), n = CICLO * QPS; try { return await webmAlfa(N, q, n, QPS); } catch (e) { return await webpAnimado(N, q, n, QPS); } }, abrir, desenha, anima, imagem, _prep: preparaAnim, ICONE };
 })();
 
 return window.Token;
