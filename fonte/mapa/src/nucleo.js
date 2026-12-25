@@ -31,7 +31,7 @@ function muda(ids, fn) {
   for (const id of ids) { const v = itens().get(id); if (!v) continue; const n = fn(v); if (!n) continue; antes.push([id, v]); depois.push([id, Object.assign({}, v, n)]); }
   if (depois.length) registra(antes, depois);
 }
-function poe(novos) { novos = [].concat(novos); let z = topo(); const d = novos.map(n => { const i = Object.assign({ id: novoId(), x: 0, y: 0, r: 0, s: 1, vis: true, trav: false, z: z++ }, n); return [i.id, i]; }); registra(d.map(([id]) => [id, null]), d); return d.map(([id]) => id); }
+function poe(novos) { novos = [].concat(novos); let z = topo(); const d = novos.map(n => { const i = Object.assign({ id: novoId(), x: 0, y: 0, r: 0, s: 1, vis: true, trav: false, z: z++ }, n, visita() ? { quem: Hs.eu } : null); return [i.id, i]; }); registra(d.map(([id]) => [id, null]), d); return d.map(([id]) => id); }
 function tira(ids) { const t = comPresos(ids).filter(id => itens().has(id)); if (t.length) registra(t.map(id => [id, itens().get(id)]), t.map(id => [id, null])); }
 function desfaz() { const p = E.feito.pop(); if (!p) return; E.refeito.push(p); E.sel.clear(); aplica(desvira(p.depois, p.antes)); }
 function refaz() { const p = E.refeito.pop(); if (!p) return; E.feito.push(p); E.sel.clear(); aplica(desvira(p.antes, p.depois)); }
@@ -55,7 +55,7 @@ function paraMundo(i, x, y) { const c = Math.cos(i.r), s = Math.sin(i.r); return
 const CX = new WeakMap();   // caixa local dos pontos, guardada por lista de pontos
 function caixaLocal(i) {
   if (i.t === 'img') return [-i.w / 2, -i.h / 2, i.w / 2, i.h / 2];
-  if (i.t === 'kit') return caixaKit(i.k); if (i.t === 'luz') return [-26, -26, 26, 26];
+  if (i.t === 'kit') return caixaKit(i.k); if (i.t === 'nota') return caixaNota(); if (i.t === 'luz') return [-26, -26, 26, 26];
   if (i.t === 'txt') { const d = medeTexto(i); return [-d.w / 2, -d.h / 2, d.w / 2, d.h / 2]; }
   let c = CX.get(i.pts); if (!c) { c = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of i.pts) { if (x < c[0]) c[0] = x; if (y < c[1]) c[1] = y; if (x > c[2]) c[2] = x; if (y > c[3]) c[3] = y; } CX.set(i.pts, c); }
   const e = (i.esp || 0) / 2; return [c[0] - e, c[1] - e, c[2] + e, c[3] + e];
@@ -67,7 +67,7 @@ function noPoligono(p, x, y) { let d = false; for (let i = 0, j = p.length - 1; 
 function dentro(i, x, y, folga = 0) {
   const [lx, ly] = paraLocal(i, x, y), c = caixaLocal(i), f = folga / i.s;
   if (lx < c[0] - f || ly < c[1] - f || lx > c[2] + f || ly > c[3] + f) return false;
-  if (i.t === 'img' || i.t === 'txt' || i.t === 'luz') return true;
+  if (i.t === 'img' || i.t === 'txt' || i.t === 'luz' || i.t === 'nota') return true;
   if (i.t === 'kit') { if (i.k.type !== 'PATH') return true; const { subs } = contornos(i.k.commands), e = (i.k.style.strokeWidth || 0) / 2 + f; let d = false; for (const { p } of subs) if (noPoligono(p, lx, ly)) d = !d; return (d && i.k.style.fillOpacity > 0) || subs.some(({ p, f: fe }) => p.some((a, k) => (fe || k < p.length - 1) && distSeg(lx, ly, a, p[(k + 1) % p.length]) <= e)); }
   const fechado = i.t === 'nev' ? !i.esp : i.fechado; if (fechado && (i.t === 'nev' || i.preen > 0) && noPoligono(i.pts, lx, ly)) return true;
   const e = (i.esp || 0) / 2 + f; for (let k = 0; k < i.pts.length - (i.fechado ? 0 : 1); k++) if (distSeg(lx, ly, i.pts[k], i.pts[(k + 1) % i.pts.length]) <= e) return true;
@@ -109,7 +109,7 @@ const abreBd = () => new Promise(ok => { try { const r = indexedDB.open('ai-mapa
 const pede = (loja, modo, fn) => new Promise(ok => { if (!bd) return ok(null); try { const t = bd.transaction(loja, modo), r = fn(t.objectStore(loja)); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => ok(null); } catch (e) { ok(null); } });
 const embala = c => ({ ...c, itens: [...c.itens.values()] });
 const desembala = c => ({ ...cenaVazia(c.nome), ...c, itens: new Map(c.itens.map(i => [i.id, i])) });
-function grava() { clearTimeout(gravaT); if (visita()) return guardaCopia(); if (hospeda() && !grava.r) { grava.r = true; queueMicrotask(() => { grava.r = false; redeCab(); }); } if (E.sala) gravaT = setTimeout(() => { gravaLembrados(); pede('cenas', 'readwrite', l => l.put(embala(E.cena))); }, 800); }
+function grava() { clearTimeout(gravaT); if (visita()) return guardaCopia(); if (hospeda() && !grava.r) { grava.r = true; queueMicrotask(() => { grava.r = false; redeCab(); }); } if (E.sala) mexeu(); if (E.sala) gravaT = setTimeout(() => { gravaLembrados(); pede('cenas', 'readwrite', l => l.put(embala(E.cena))); }, 800); }
 const gravaJa = () => { clearTimeout(gravaT); if (!E.cenas.includes(E.cena)) return; gravaLembrados(); pede('cenas', 'readwrite', l => l.put(embala(E.cena))); };
 function abreCena(c) { if (E.cenas.includes(E.cena)) { if (c !== E.cena) fotoDaCena(); gravaJa(); } E.cena = c; if (E.sala) { c.sala = c.sala || E.sala.id; E.sala.cena = c.id; if (window.pronto) gravaSala(E.sala); } telaTroca(c); if (!E.cenas.includes(c)) E.cenas.push(c); E.sel.clear(); E.feito = []; E.refeito = []; E.arrasto = null; ordem = null; limpaAnim(); if (window.__obr) trocouCena(); mudou(); redeCena(); }
 

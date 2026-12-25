@@ -2,6 +2,12 @@
 import { conta, entra, sai, leConta, leTexto, fichasConta, paraToken, tipoFicha, nomeFicha, classes } from '@extensao/app-ficha.js';
 import { FICHA_PADRAO } from '@extensao/comum.js';
 export { conta, entra, sai, leConta, leTexto, fichasConta, tipoFicha, nomeFicha, classes };
+/* quem chega por um link pode criar a conta ali mesmo. Se ela já existe com esta senha, só entra */
+export async function cria(email, senha) {
+  try { return await entra(email, senha); } catch (e) { if (!/invalid-credential|user-not-found|wrong-password|invalid-login/.test(e.code || '')) throw e; }
+  const [app, a] = await Promise.all(['app', 'auth'].map(n => import(/* @vite-ignore */ 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '.js')));
+  await a.createUserWithEmailAndPassword(a.getAuth(app.getApps().find(x => x.name === 'ai-owlbear')), email, senha); return entra(email, senha);
+}
 /* igual ao "vincular" da janela Ficha do app (app-pagina.js, aplica) */
 export function fichaPara(x, uid, eu) {
   if (x.token) { const t = { ...FICHA_PADRAO(), ...x.token, hist: [] }; if (t.app) { delete t.app.uid; delete t.app.por; } return t; }
@@ -11,7 +17,7 @@ export function fichaPara(x, uid, eu) {
    Firestore dos amigos: qualquer conta deposita, só o dono lê e apaga. Por aqui passam só o pedido de entrada e a resposta; o mapa vai direto de
    um aparelho para o outro. */
 import { observarConta } from '@extensao/app-ficha.js';
-import { nuvem } from './nuvem-conta.js';
+import { nuvem, salas } from './nuvem-conta.js';
 let pronto = null;
 export function sinal() {
   return pronto || (pronto = (async () => {
@@ -19,7 +25,7 @@ export function sinal() {
     const [app, a, f] = await Promise.all(['app', 'auth', 'firestore'].map(n => import(/* @vite-ignore */ 'https://www.gstatic.com/firebasejs/10.12.2/firebase-' + n + '.js')));
     const p = app.getApps().find(x => x.name === 'ai-owlbear'), auth = a.getAuth(p), db = f.getFirestore(p), dono = cod => f.doc(db, 'donos', cod), caixa = cod => f.collection(db, 'caixas', cod, 'itens');
     return {
-      uid: () => auth.currentUser?.uid || '', nuvem: nuvem(f, db, () => auth.currentUser.uid), async dono(cod) { const d = await f.getDoc(dono(cod)); return d.exists() ? d.data() : null; },
+      uid: () => auth.currentUser?.uid || '', nuvem: nuvem(f, db, () => auth.currentUser.uid), salas: salas(f, db, () => auth.currentUser.uid), async dono(cod) { const d = await f.getDoc(dono(cod)); return d.exists() ? d.data() : null; },
       async registra(cod) { const d = await f.getDoc(dono(cod)), uid = auth.currentUser.uid; if (d.exists()) return d.data().uid === uid; await f.setDoc(dono(cod), { uid, criado: Date.now(), app: 'ficha-mapa' }); return true; },
       manda: (cod, x) => f.addDoc(caixa(cod), { ...x, quando: Date.now() }),
       ouve: (cod, tem, falha) => f.onSnapshot(caixa(cod), s => { for (const c of s.docChanges()) if (c.type === 'added') { const d = c.doc.data(); f.deleteDoc(c.doc.ref).catch(() => { }); tem(d); } }, falha)

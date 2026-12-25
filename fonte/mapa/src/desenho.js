@@ -34,6 +34,22 @@ function monta() {
 
 /* ---------- resolução ---------- */
 const NIVEIS = [2, 1.6, 1.3, 1, .8];
+/* qualidade indicada para o aparelho (pedido do dono): a força da placa de vídeo diz quantos pontos ela desenha com folga, e a tela diz quantos seriam em cada qualidade.
+   Quem escolheu na janela fica com a escolha ('mapa:qual'); a indicação guardada ('mapa:qpre') só desce, uma vez por qualidade, se o mapa ficar lento de verdade */
+const ESC_Q = { nitido: 2.5, equilibrado: 1.5, maximo: 1 };
+function forcaDaPlaca(n, mem = 8, nucleos = 8) {
+  n = String(n || ''); let f, m; const teto = v => mem <= 3 ? Math.min(v, 1) : v;
+  if (/swiftshader|llvmpipe|softpipe|basic render/i.test(n)) return 0;
+  if ((m = n.match(/adreno\D*(\d{3})/i))) { const v = +m[1]; f = v >= 725 || (v >= 640 && v < 700 && ![642, 643, 644].includes(v)) ? 3 : v >= 700 || v >= 618 || v === 540 || v === 530 ? 2 : 1; }
+  else if (/immortalis/i.test(n)) f = 3; else if ((m = n.match(/mali-?([gt])(\d+)(?:\D+mc?p?(\d+))?/i))) { const v = +m[2], c = +m[3] || 0; f = /t/i.test(m[1]) ? 1 : v >= 710 || v === 78 || v === 77 || (v === 615 && c > 4) ? 3 : [57, 68, 72, 76, 610, 615].includes(v) ? 2 : 1; }
+  else if ((m = n.match(/xclipse\D*(\d{3})/i))) f = +m[1] >= 900 ? 3 : 2; else if (/powervr|videocore|tegra/i.test(n)) f = 1; else if (/apple|nvidia|geforce|rtx|radeon rx|radeon pro|\barc\b/i.test(n)) f = 3; else if (/intel|radeon|amd/i.test(n)) f = 2;
+  else f = mem >= 8 && nucleos >= 8 ? 3 : mem >= 4 ? 2 : 1; return teto(f);
+}
+function indicada(n = nomeDaPlaca(), w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1, mem = navigator.deviceMemory, nucleos = navigator.hardwareConcurrency) { const teto = [1e6, 1.3e6, 2.7e6, 7e6][forcaDaPlaca(n, mem, nucleos)]; return ['nitido', 'equilibrado'].find(k => w * h * Math.min(dpr, ESC_Q[k]) ** 2 <= teto) || 'maximo'; }
+let placa; function nomeDaPlaca() { if (placa !== undefined) return placa; try { const x = gl.getExtension('WEBGL_debug_renderer_info'); placa = gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || ''; } catch (e) { placa = ''; } return placa; }
+function poeIndicada() { const q = guardado('mapa:qual', ''); V.minha = q === 'auto' || q in ESC_Q; if (V.minha) return void (V.qual = q); const p = guardado('mapa:qpre', ''); V.qual = p in ESC_Q ? p : indicada(); }
+let lentos = [];
+function vigiaIndicada(d) { lentos.push(d); if (lentos.length < 150) return; const m = lentos.reduce((a, b) => a + b, 0) / lentos.length; lentos = []; if (m < 27) return; V.qual = V.qual === 'nitido' ? 'equilibrado' : 'maximo'; guardar('mapa:qpre', V.qual); }
 function escalaAlvo(mexendo) {
   const d = Math.min(devicePixelRatio || 1, 2.5); if (V.qual === 'nitido') return d; if (V.qual === 'equilibrado') return Math.min(d, 1.5); if (V.qual === 'maximo') return Math.min(d, 1);
   return mexendo ? Math.min(d, NIVEIS[V.nivel]) : Math.min(d, 2);
@@ -131,7 +147,7 @@ function pinta(agora) {
     const i = vivo(i0), b = caixaLocal(i), R = Math.hypot(Math.max(-b[0], b[2]), Math.max(-b[1], b[3])) * i.s; if (i.x + R < x0 || i.x - R > x1 || i.y + R * 1.4 < y0 || i.y - R > y1) continue; n++;
     const alfa = (i.vis ? 1 : .42) * (i.camada === 'teto' ? telhado(i) : 1);
     if (i.t === 'img') { const t = textura(i.im); if (t) { const g = GE.size ? gesto(i.id, i, agora) : null, ar = LEV.size || MV.size || E.arrasto ? noAr(i, agora) : null, k = (g ? g.k : 1) * (ar ? ar.k : 1), gr = ar ? ar.g : 0; if (g) { anim = true; ondaDe(g, i); } if (ar) { if (ar.vive) anim = true; sombraDe(ar, i); } usa(P.img); gl.bindTexture(gl.TEXTURE_2D, t); matriz(P.img, i.x, i.y, i.r + gr, i.w * i.s * k, i.h * i.s * k); gl.uniform1f(P.img.k, g ? alfa * g.a : alfa); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
-    else if (i.t === 'des') pintaForma(i, alfa); else if (i.t === 'txt') pintaTexto(i.txt, i.cor, i.x, i.y, i.tam * i.s, i.r, '#1a0c0acc', alfa);
+    else if (i.t === 'des') pintaForma(i, alfa); else if (i.t === 'txt') pintaTexto(i.txt, i.cor, i.x, i.y, i.tam * i.s, i.r, '#1a0c0acc', alfa); else if (i.t === 'nota') pintaNota(i, i.vis ? 1 : .72);
     else if (i.t === 'kit' && pintaKit(i.k, i.x, i.y, i.r, i.s, i.s, alfa, agora)) anim = true;
   }
   if (!gradeFeita) { locaisAte(.5, 1e99); pintaGrade(x0, y0, x1, y1); }
@@ -158,7 +174,7 @@ function disco(x, y, r, c, a) { const o = []; for (let k = 0; k < 20; k++) { con
 function pintaPorCima() {
   const u = 1 / cam().z, L = [...E.sel].map(id => itens().get(id)).filter(Boolean).map(vivo);
   for (const i of L) { if (i.t === 'par') continue; const q = cantos(i); fita(q, 3.6 * u, i.x, i.y, '#1a0c0a', .7, true); fita(q, 1.8 * u, i.x, i.y, i.trav ? '#b9a28c' : '#e9c27a', 1, true); }
-  if (L.length === 1 && !L[0].trav && !E.arrastando && Ferr.nome === 'mover' && E.papel === 'mestre') { const a = alcas(L[0]); fita([a.meio, a.gira], 1.8 * u, L[0].x, L[0].y, '#e9c27a', 1); for (const p of [...a.cantos, a.gira]) { disco(p[0], p[1], 7.5 * u, '#1a0c0a', .8); disco(p[0], p[1], 5.6 * u, '#fbeed3', 1); } }
+  if (L.length === 1 && !L[0].trav && !E.arrastando && Ferr.nome === 'mover' && L[0].t !== 'nota' && mexeEm(L[0])) { const a = alcas(L[0]); fita([a.meio, a.gira], 1.8 * u, L[0].x, L[0].y, '#e9c27a', 1); for (const p of [...a.cantos, a.gira]) { disco(p[0], p[1], 7.5 * u, '#1a0c0a', .8); disco(p[0], p[1], 5.6 * u, '#fbeed3', 1); } }
   const f = L.length === 1 && alcaLuz(L[0]); if (f) { const c = L[0].luz.cor || '#ffd9a0'; fita([f.de, f.p], 5 * u, L[0].x, L[0].y, '#1a0c0a', .7); fita([f.de, f.p], 2 * u, L[0].x, L[0].y, c, 1); sinal('luz', f.p[0], f.p[1], '#ffd98a'); }
   const r = Ferr.regua; if (r) { const p = r.pts; fita(p, 7 * u, p[0][0], p[0][1], '#1a0c0a', .65); fita(p, 3.4 * u, p[0][0], p[0][1], '#ffffff', 1); for (const q of p) { disco(q[0], q[1], 7 * u, '#1a0c0a', .65); disco(q[0], q[1], 4.6 * u, '#ffffff', 1); } const f = p[p.length - 1]; pintaTexto(r.txt, '#ffffff', f[0], f[1] - 34 * u, 20 * u, 0, '#1a0c0a'); }
   const s = Ferr.area; if (s) { const q = [[s[0], s[1]], [s[2], s[1]], [s[2], s[3]], [s[0], s[3]]]; soltos(preenche(q.map(p => [p[0] - s[0], p[1] - s[1]])), s[0], s[1], 1, '#e9c27a', .14); fita(q, 1.6 * u, s[0], s[1], '#e9c27a', 1, true); }
@@ -178,6 +194,7 @@ function quadro(agora) {
   // automática: mira no ritmo da própria tela (60, 90, 120 Hz). Média de 12 quadros acima dele baixa um nível; abaixo de 1 ponto por ponto,
   // só se não chegar nem a 55 quadros. Muito tempo folgado sobe um nível, e o que falhou logo depois de subir demora mais a tentar de novo.
   if (V.qual === 'auto' && mexendo && d && d < 250) { soma += d; if (d < ritmo) ritmo = Math.max(d, 8); if (++conta >= 12) { const m = soma / conta, pede = lim(ritmo * 1.35, 11.5, 18.2); soma = conta = 0; ritmo += .25; if (m > (NIVEIS[V.nivel] > 1 ? pede : 18.2) && V.nivel < NIVEIS.length - 1) { V.nivel++; espera = Math.min(400, bons < 12 && subiu ? espera * 2 : espera); subiu = false; bons = 0; } else if (m < pede && ++bons > espera && V.nivel > 0) { V.nivel--; bons = 0; subiu = true; } } }
+  if (!V.minha && V.qual !== 'maximo' && V.qual !== 'auto' && mexendo && d && d < 250) vigiaIndicada(d);
   const alvo = escalaAlvo(mexendo); if (alvo !== V.esc && (mexendo || !V.anima)) poeEscala(alvo);
   if (V.teste) V.teste(agora, d);
   sujo = false; const t = performance.now(); pinta(agora); V.cpu = V.cpu * .9 + (performance.now() - t) * .1; aoQuadro(agora); raf = requestAnimationFrame(quadro);

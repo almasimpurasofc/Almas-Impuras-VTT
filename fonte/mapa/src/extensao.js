@@ -30,7 +30,7 @@ let avisaIt = false, listaKit = { o: null, l: [] };
 const Hs = window.__obr = criaObr({
   dpi: G, eu: guardado('mapa:eu', null) || (() => { const n = novoId(); guardar('mapa:eu', n); return n; })(), salaId: 'mapa', sala: {}, jogadores: [], ferrAtiva: 'mapa:mover',
   get papel() { return E.papel === 'mestre' ? 'GM' : 'PLAYER'; }, get nome() { return RD.papel ? RD.nome : E.papel === 'mestre' ? 'Mestre' : 'Jogador'; }, get cena() { return E.cena.meta || {}; }, get sel() { return [...E.sel]; },
-  get itens() { const o = ordenados(); if (listaKit.o !== o) listaKit = { o, l: o.filter(i => !daParede(i) && i.camada !== 'teto').map(kitDe) }; return listaKit.l; },
+  get itens() { const o = ordenados(); if (listaKit.o !== o) listaKit = { o, l: o.filter(i => !daParede(i) && i.t !== 'nota' && i.camada !== 'teto').map(kitDe) }; return listaKit.l; },
   get escala() { const g = E.cena.grade; return { raw: g.escala + g.un, parsed: { multiplier: g.escala, unit: g.un, digits: (String(g.escala).split('.')[1] || '').length } }; },
   grava(pares) {
     const antes = [], depois = [], vai = new Set(pares.map(p => p[0]));
@@ -42,9 +42,9 @@ const Hs = window.__obr = criaObr({
     if (depois.length) registra(antes, depois);
   },
   poeSel(ids) { E.sel = new Set(ids.filter(i => itens().has(i))); mudou(); },
-  poeSala(u, sai) { const s = { ...Hs.sala, ...u }; for (const k of sai) delete s[k]; Hs.sala = s; if (visita()) { if (!RD.de) contaMeta({ k: 'meta', em: 'sala', u, x: sai }); } else { todos({ k: 'sala', u, x: sai }); agendaNuvem(); if (E.sala) guardar(E.sala.rid ? 'mapa:sala' : 'mapa:sala:' + E.sala.id, s); } Hs.emite('sala', s); },
+  poeSala(u, sai) { const s = { ...Hs.sala, ...u }; for (const k of sai) delete s[k]; Hs.sala = s; if (visita()) { if (!RD.de) contaMeta({ k: 'meta', em: 'sala', u, x: sai }); } else { todos({ k: 'sala', u, x: sai }); agendaNuvem(); if (E.sala) { guardar(chaveSala(E.sala), s); mexeu(); } } Hs.emite('sala', s); },
   poeCena(u, sai) { const m = { ...Hs.cena, ...u }; for (const k of sai) delete m[k]; const antes = naIni(E.cena.meta); E.cena.meta = m; if (visita() && !RD.de) contaMeta({ k: 'meta', em: 'cena', c: E.cena.id, u, x: sai }); grava(); contaIni(antes, naIni(m)); Hs.emite('cena', m); },
-  envia(c, data, destino) { const eu = Hs.conexao || 'eu'; if (/\/efx$/.test(c)) recolheLado(); if (destino !== 'REMOTE') queueMicrotask(() => Hs.emite('msg:' + c, { data, connectionId: eu })); if (destino === 'LOCAL' || !RD.papel) return; const o = { k: 'msg', c, d: data, de: eu }; visita() ? fala(mestreQ(), o) : todos(o); },
+  envia(c, data, destino) { const eu = Hs.conexao || 'eu'; if (/\/efx$/.test(c)) recolheLado(); if (destino !== 'REMOTE') queueMicrotask(() => Hs.emite('msg:' + c, { data, connectionId: eu })); if (destino === 'LOCAL' || !RD.papel) return; const o = { k: 'msg', c, d: data, de: eu }; visita() ? (fala(mestreQ(), o), aosColegas(o)) : todos(o); },
   limites(k, ids) { const l = Hs.filtra(Hs.lista(k), ids).map(i => ({ t: 'kit', k: i, x: i.position.x, y: i.position.y, r: i.rotation * LG, s: i.scale.x })); const [a, b, c, d] = l.length ? caixaMundo(l) : [0, 0, 0, 0]; return { min: { x: a, y: b }, max: { x: c, y: d }, width: c - a, height: d - b, center: { x: (a + c) / 2, y: (b + d) / 2 } }; },
   ui: {
     altura: () => innerHeight, largura: () => innerWidth, zoom: () => cam().z, posicao: () => ({ x: V.w / 2 - cam().x * cam().z, y: V.h / 2 - cam().y * cam().z }), enquadra: () => enquadra(caixaMundo([...itens().values()].filter(i => i.t !== 'nev'))),
@@ -168,7 +168,7 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- toque nas ferramentas da extensão ---------- */
-const evento = (e, w) => { const i = acha(w[0], w[1], 2 / cam().z, i => i.t !== 'nev' && !daParede(i) && i.camada !== 'teto'); return { pointerPosition: { x: w[0], y: w[1] }, target: i ? kitDe(i) : undefined, altKey: !!e.altKey, shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, metaKey: !!e.metaKey, transformer: false }; };
+const evento = (e, w) => { const i = acha(w[0], w[1], 2 / cam().z, i => i.t !== 'nev' && i.t !== 'nota' && !daParede(i) && i.camada !== 'teto'); return { pointerPosition: { x: w[0], y: w[1] }, target: i ? kitDe(i) : undefined, altKey: !!e.altKey, shiftKey: !!e.shiftKey, ctrlKey: !!e.ctrlKey, metaKey: !!e.metaKey, transformer: false }; };
 const Toque = {
   desce(e, p, w) { Hs.chama('onToolDown', evento(e, w)); return { t: 'ext', p, w, e0: evento(e, w) }; },
   move(e, a, p, w) { if (!a.moveu && Math.hypot(p[0] - a.p[0], p[1] - a.p[1]) < (e.pointerType === 'touch' ? 9 : 4)) return; if (!a.moveu) { a.moveu = true; Hs.chama('onToolDragStart', { ...a.e0 }); } a.u = w; Hs.chama('onToolDragMove', evento(e, w)); suja(1); },
